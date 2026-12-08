@@ -1,0 +1,4 @@
+# Copia a terraform.tfvars (ignorado por git) y ajusta
+email_alertas           = "tu-email@ejemplo.com"
+presupuesto_mensual_usd = 5
+umbral_anomalia_usd     = 1
