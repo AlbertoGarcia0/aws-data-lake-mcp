@@ -1,0 +1,3 @@
+# Copia a terraform.tfvars (ignorado por git) y ajusta
+rpu_base             = 8
+limite_rpu_horas_dia = 2
