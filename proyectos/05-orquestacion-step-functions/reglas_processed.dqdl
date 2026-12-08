@@ -1,0 +1,8 @@
+Rules = [
+    RowCount > 0,
+    IsComplete "fecha",
+    IsComplete "importe",
+    ColumnValues "cantidad" > 0,
+    ColumnValues "precio" > 0,
+    ColumnValues "categoria" in ["Electronica", "Hogar", "Deportes", "Libros", "Moda"]
+]

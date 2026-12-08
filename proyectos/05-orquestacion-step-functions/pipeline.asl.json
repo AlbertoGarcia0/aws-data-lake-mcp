@@ -1,0 +1,126 @@
+{
+  "Comment": "Pipeline diario: crawler de raw -> ETL Glue (.sync) -> Glue Data Quality sobre processed -> aviso SNS",
+  "QueryLanguage": "JSONata",
+  "StartAt": "IniciarCrawler",
+  "States": {
+    "IniciarCrawler": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:glue:startCrawler",
+      "Arguments": { "Name": "${crawler}" },
+      "Catch": [
+        { "ErrorEquals": ["Glue.CrawlerRunningException"], "Next": "EsperarCrawler" },
+        { "ErrorEquals": ["States.ALL"], "Next": "NotificarFallo" }
+      ],
+      "Next": "EsperarCrawler"
+    },
+    "EsperarCrawler": { "Type": "Wait", "Seconds": 20, "Next": "EstadoCrawler" },
+    "EstadoCrawler": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:glue:getCrawler",
+      "Arguments": { "Name": "${crawler}" },
+      "Output": "{% $states.result.Crawler %}",
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "NotificarFallo" }],
+      "Next": "CrawlerTerminado"
+    },
+    "CrawlerTerminado": {
+      "Type": "Choice",
+      "Choices": [
+        { "Condition": "{% $states.input.State = 'READY' and $states.input.LastCrawl.Status = 'SUCCEEDED' %}", "Next": "EjecutarETL" },
+        { "Condition": "{% $states.input.State = 'READY' %}", "Next": "NotificarFallo",
+          "Output": { "Error": "CrawlerFallido", "Cause": "{% $string($states.input.LastCrawl) %}" } }
+      ],
+      "Default": "EsperarCrawler"
+    },
+    "EjecutarETL": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Arguments": { "JobName": "${job}" },
+      "Retry": [
+        { "ErrorEquals": ["Glue.ConcurrentRunsExceededException"], "IntervalSeconds": 60, "MaxAttempts": 3, "BackoffRate": 2 }
+      ],
+      "Assign": {
+        "etl": "{% { 'jobRunId': $states.result.Id, 'segundos': $states.result.ExecutionTime, 'dpuSegundos': $states.result.DPUSeconds } %}"
+      },
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "NotificarFallo" }],
+      "Next": "IniciarCalidad"
+    },
+    "IniciarCalidad": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:glue:startDataQualityRulesetEvaluationRun",
+      "Arguments": {
+        "DataSource": { "GlueTable": { "DatabaseName": "${database}", "TableName": "processed_ventas" } },
+        "Role": "${glue_role}",
+        "RulesetNames": ["${ruleset}"],
+        "NumberOfWorkers": 2,
+        "Timeout": 10
+      },
+      "Assign": { "dqRunId": "{% $states.result.RunId %}" },
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "NotificarFallo" }],
+      "Next": "EsperarCalidad"
+    },
+    "EsperarCalidad": { "Type": "Wait", "Seconds": 30, "Next": "EstadoCalidad" },
+    "EstadoCalidad": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:glue:getDataQualityRulesetEvaluationRun",
+      "Arguments": { "RunId": "{% $dqRunId %}" },
+      "Output": "{% $states.result %}",
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "NotificarFallo" }],
+      "Next": "CalidadTerminada"
+    },
+    "CalidadTerminada": {
+      "Type": "Choice",
+      "Choices": [
+        { "Condition": "{% $states.input.Status = 'SUCCEEDED' %}", "Next": "ResultadoCalidad" },
+        { "Condition": "{% $states.input.Status in ['FAILED', 'STOPPED', 'TIMEOUT'] %}", "Next": "NotificarFallo",
+          "Output": { "Error": "EvaluacionDQFallida", "Cause": "{% $states.input.Status %}" } }
+      ],
+      "Default": "EsperarCalidad"
+    },
+    "ResultadoCalidad": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:glue:getDataQualityResult",
+      "Arguments": { "ResultId": "{% $states.input.ResultIds[0] %}" },
+      "Assign": {
+        "puntuacion": "{% $states.result.Score %}",
+        "reglasFallidas": "{% [$states.result.RuleResults[Result != 'PASS'].Name] %}"
+      },
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "NotificarFallo" }],
+      "Next": "CalidadSuficiente"
+    },
+    "CalidadSuficiente": {
+      "Type": "Choice",
+      "Choices": [
+        { "Condition": "{% $puntuacion >= ${umbral} %}", "Next": "NotificarExito" }
+      ],
+      "Default": "NotificarFallo",
+      "Output": { "Error": "CalidadInsuficiente", "Cause": "{% 'Puntuación ' & $string($puntuacion) & ' < ${umbral}; reglas fallidas: ' & $string($reglasFallidas) %}" }
+    },
+    "NotificarExito": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Arguments": {
+        "TopicArn": "${topic}",
+        "Subject": "Pipeline de ventas OK",
+        "Message": "{% $string({ 'ejecucion': $states.context.Execution.Name, 'etl': $etl, 'puntuacionCalidad': $puntuacion }) %}"
+      },
+      "Output": "{% { 'estado': 'OK', 'etl': $etl, 'puntuacionCalidad': $puntuacion } %}",
+      "End": true
+    },
+    "NotificarFallo": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Arguments": {
+        "TopicArn": "${topic}",
+        "Subject": "Pipeline de ventas FALLIDO",
+        "Message": "{% $string({ 'ejecucion': $states.context.Execution.Name, 'error': $states.input.Error, 'causa': $substring($string($states.input.Cause), 0, 800) }) %}"
+      },
+      "Output": "{% $states.input %}",
+      "Next": "Fallo"
+    },
+    "Fallo": {
+      "Type": "Fail",
+      "Error": "{% $states.input.Error %}",
+      "Cause": "{% $substring($string($states.input.Cause), 0, 800) %}"
+    }
+  }
+}
