@@ -1,0 +1,3 @@
+# Copia a terraform.tfvars (ignorado por git) y ajusta
+email_alertas    = "tu-email@ejemplo.com"
+max_pct_erroneas = 10
