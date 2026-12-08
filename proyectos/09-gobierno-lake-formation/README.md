@@ -1,6 +1,6 @@
 # 09 · Gobierno del data lake con Lake Formation: LF-Tags, filtros de fila y columna
 
-> **Estado:** 📝 solo código (`terraform validate` correcto, no desplegado) · **Motivo:** Terraform necesita ejecutarse como **administrador de Lake Formation**, y añadir un administrador cambia la configuración de gobierno de toda la cuenta (ver paso 0) · **Coste si se despliega:** ≈ 0 (Lake Formation no cobra por permisos; Athena cobra por datos escaneados, aquí KB)
+> **Estado:** ✅ validado en AWS el 8-dic-2026 · **Coste:** ≈ 0 (Lake Formation no cobra por permisos; Athena cobra por datos escaneados, aquí KB) · **IaC:** Terraform · **Requisito:** ejecutar como **administrador de Lake Formation** (paso 0)
 
 ## El problema
 
@@ -28,8 +28,8 @@ El lake ya tiene datos de clientes con **PII** (email, teléfono) y datos sensib
   | Tabla `clientes` | (heredado) | `publico` |
   | Columnas `email` y `telefono` | (heredado) | **`pii`** (sobrescribe el de la tabla) |
 
-- **Persona `analista`:** `SELECT` sobre lo que cumpla `dominio=clientes AND confidencialidad=publico`. Debe ver las 40 filas y **5 columnas**: email y teléfono quedan fuera porque su etiqueta es `pii`. Otra tabla etiquetada `dominio=clientes` mañana se le concede sin tocar permisos.
-- **Persona `comercial-madrid`:** filtro de datos `solo_madrid_sin_saldo` (`ciudad = 'Madrid'`, todas las columnas excepto `saldo`). Debe ver **8 filas** y 6 columnas.
+- **Persona `analista`:** `SELECT` sobre lo que cumpla `dominio=clientes AND confidencialidad=publico`. Ve las 40 filas y **5 columnas**: email y teléfono quedan fuera porque su etiqueta es `pii`. Otra tabla etiquetada `dominio=clientes` mañana se le concede sin tocar permisos.
+- **Persona `comercial-madrid`:** filtro de datos `solo_madrid_sin_saldo` (`ciudad = 'Madrid'`, todas las columnas excepto `saldo`). Ve **8 filas** y 6 columnas.
 - **IAM solo abre los servicios** (Athena, lectura del catálogo, resultados de Athena); **qué datos** ve cada uno lo decide Lake Formation. Así se separa quién gestiona la plataforma de quién gobierna los datos.
 - **`aws_lakeformation_data_lake_settings` no se gestiona aquí:** ese recurso **sustituye** la configuración completa de la cuenta (administradores y permisos por defecto). Aplicarlo desde un laboratorio podría dejar sin acceso a otros equipos o servicios.
 
@@ -76,15 +76,20 @@ aws sts assume-role --role-arn arn:aws:iam::<ACCOUNT_ID>:role/dea-lab-09-analist
 aws athena start-query-execution --work-group dea-lab-09 --query-string "SELECT * FROM dea_lab_09_db.clientes LIMIT 50"
 ```
 
-## Resultado esperado (no medido)
+## Resultados (validación del 8-dic-2026)
 
-| Consulta `SELECT *` | Filas | Columnas visibles |
-|---|---|---|
-| Administrador | 40 | 7 |
-| `dea-lab-09-analista` | 40 | 5 (sin `email` ni `telefono`) |
-| `dea-lab-09-comercial-madrid` | 8 | 6 (sin `saldo`) |
+Proceso: añadir el rol de trabajo como administrador de Lake Formation **conservando** el administrador y los permisos por defecto existentes, `terraform apply` (25 recursos en 21 s), retirar `IAM_ALLOWED_PRINCIPALS` de la base de datos y la tabla, y lanzar la misma consulta con cada rol (`sts assume-role` + Athena). Después, `terraform destroy` (8 s) y restaurar la configuración de Lake Formation, verificada idéntica a la original.
 
-Pedir `email` explícitamente como analista debe fallar, y leer `s3://…/datos/clientes/clientes.csv` directamente con cualquiera de los dos roles debe devolver `AccessDenied`, porque no tienen permisos S3 sobre los datos.
+| Rol | `SELECT *` | Columnas visibles | `SELECT email` | Leer el CSV directamente en S3 |
+|---|---|---|---|---|
+| Administrador | 40 filas, 5 ciudades | las 7 | ✅ | ✅ |
+| `dea-lab-09-analista` | **40 filas**, 5 ciudades | **5**: sin `email` ni `telefono` | ❌ `COLUMN_NOT_FOUND: Column 'email' cannot be resolved or requester is not authorized…` | ❌ `403 Forbidden` |
+| `dea-lab-09-comercial-madrid` | **8 filas**, solo Madrid | **6**: sin `saldo` | ✅ (su filtro solo excluye `saldo`) | ❌ `403 Forbidden` |
+
+- **La misma consulta devuelve datos distintos según quién la lanza**, sin vistas ni copias de la tabla: Lake Formation recorta filas y columnas antes de que Athena las vea.
+- **El `SELECT *` no falla** para el analista: simplemente no incluye las columnas PII. Solo falla si las pide por nombre, y el error no confirma si la columna existe.
+- **Sin permisos S3 sobre los datos**, los dos roles leen la tabla gracias a las credenciales que emite Lake Formation, y no pueden saltarse el control yendo al bucket.
+- **Paso imprescindible:** sin retirar `IAM_ALLOWED_PRINCIPALS`, los permisos por defecto de la cuenta (`ALL` para ese grupo en bases de datos y tablas nuevas) dejarían el acceso en manos de IAM y los filtros no tendrían efecto.
 
 ## Ejercicios propuestos
 
