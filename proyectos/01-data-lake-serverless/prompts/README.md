@@ -1,6 +1,6 @@
 # Prompts para construir el laboratorio con el AWS MCP
 
-Plantillas para Claude Code con el AWS MCP Server configurado (ver el [README principal](../README.md#configuración)). Ábrelo dentro de la carpeta del repo, para que cargue `CLAUDE.md` con las reglas de región y coste.
+Plantillas para Claude Code con el AWS MCP Server configurado (ver el [README principal](../../../README.md#configuración)). Ábrelo dentro de la carpeta del repo, para que cargue `CLAUDE.md` con las reglas de región y coste.
 
 Cada prompt sigue la misma estructura, que es lo que hace que el agente sea rápido **y** seguro:
 

@@ -1,10 +1,61 @@
-# Data lake en AWS operado por un agente de IA con el AWS MCP Server
+# Arquitectura de datos en AWS: proyectos prácticos con el AWS MCP
 
-Data lake de ventas completo en **eu-north-1**: S3, Glue Crawler y Data Catalog, Athena, Glue PySpark, Glue Data Quality con cuarentena, Apache Iceberg, optimización de Spark y una demo de streaming. **Todo se ha construido, ejecutado y medido desde Claude Code**: la lógica de los `.py` se ejecuta dentro del sandbox del **AWS MCP Server** (adaptada a su función `call_boto3`), sin Python instalado en local, y los `.ps1` los lanzó el agente con AWS CLI.
+15 proyectos que cubren lo importante de la ingeniería y la arquitectura de datos en AWS: data lake, lakehouse, streaming, CDC, data warehouse, orquestación, gobierno, NoSQL, observabilidad, IaC y datos para IA. Cada carpeta explica **las herramientas, las opciones que hay, cuál se usa y por qué**, y después la **solución desarrollada**.
 
-El objetivo es enseñar un flujo de trabajo para que el día a día con AWS sea más rápido: tú describes qué quieres, el agente lo construye con unas barreras de seguridad y coste, y tú revisas y validas.
+Todo se construye desde Claude Code con el **AWS MCP Server**: tú describes qué quieres, el agente lo construye con barreras de seguridad y coste, y tú revisas y validas. Sirve también como preparación de la certificación **AWS Certified Data Engineer – Associate (DEA-C01)**.
 
-Laboratorio de preparación de la certificación **AWS Certified Data Engineer – Associate (DEA-C01)**.
+## Proyectos
+
+| # | Proyecto | Servicios | Estado |
+|---|---|---|---|
+| 00 | [Fundamentos: cómo elegir la arquitectura](proyectos/00-fundamentos/) | Guía de decisiones | Lectura |
+| 01 | [Data lake serverless](proyectos/01-data-lake-serverless/) | S3, Glue Crawler y Catalog, Athena, Glue PySpark, Glue Data Quality | ✅ Validado |
+| 02 | [Lakehouse con Apache Iceberg](proyectos/02-lakehouse-iceberg/) | Athena, Iceberg, S3 Tables | ✅ Validado |
+| 03 | [Optimización de Spark y streaming simulado](proyectos/03-optimizacion-spark/) | Glue Spark, Structured Streaming | ✅ Validado |
+| 04 | [Ingesta por eventos](proyectos/04-ingesta-eventos/) | S3, EventBridge, Lambda, SNS, Terraform | ✅ Validado |
+| 05 | [Orquestación con Step Functions](proyectos/05-orquestacion-step-functions/) | Step Functions, Glue, EventBridge Scheduler, SNS | ✅ Validado |
+| 06 | [Streaming en tiempo real](proyectos/06-streaming-kinesis/) | Kinesis Data Streams, Firehose, Lambda, Iceberg | 📝 Solo código |
+| 07 | [CDC desde una base de datos](proyectos/07-cdc-dms-iceberg/) | RDS PostgreSQL, DMS, S3, Glue, Iceberg | 📝 Solo código |
+| 08 | [Data warehouse con Redshift Serverless](proyectos/08-data-warehouse-redshift/) | Redshift Serverless, COPY, MERGE, Spectrum, UNLOAD | 📝 Solo código |
+| 09 | [Gobierno con Lake Formation](proyectos/09-gobierno-lake-formation/) | Lake Formation, LF-Tags, filtros de datos, KMS, Macie | ✅ Validado |
+| 10 | [NoSQL con DynamoDB](proyectos/10-nosql-dynamodb/) | DynamoDB, Streams, Lambda, S3 | ✅ Validado |
+| 11 | [Observabilidad y costes](proyectos/11-observabilidad-costes/) | CloudWatch, EventBridge, SNS, Budgets, Data Exports | ✅ Validado |
+| 12 | [IaC y CI/CD para datos](proyectos/12-iac-cicd/) | Terraform, estado en S3, GitHub Actions con OIDC, Checkov | 📝 Solo código |
+| 13 | [Orquestación con Airflow (MWAA)](proyectos/13-orquestacion-airflow/) | MWAA, Airflow | 📝 Solo código |
+| 14 | [Datos para IA: RAG](proyectos/14-datos-para-ia-rag/) | Bedrock Knowledge Bases, S3 Vectors, Lambda | 📝 Solo código |
+
+**✅ Validado:** desplegado y probado en una cuenta real con el AWS MCP, con los resultados en su README. **📝 Solo código:** código completo y explicado, pero no desplegado, porque el servicio está bloqueado en el plan gratuito (Kinesis, Firehose, DMS) o tiene un coste por hora que no compensa para practicar (Redshift, MWAA, OpenSearch).
+
+### Orden recomendado
+
+`00 → 01 → 02 → 04 → 05 → 09 → 11` cubre el núcleo de un data lake en producción. Después, según el puesto: streaming (`06`, `03`), bases de datos (`07`, `10`), warehouse y BI (`08`), plataforma (`12`, `13`) o IA (`14`).
+
+## Cómo está escrito cada proyecto
+
+Todos los README siguen la misma estructura:
+
+1. **El problema:** un caso realista de negocio.
+2. **Herramientas y opciones:** qué ofrece AWS para resolverlo y cuándo conviene cada opción.
+3. **Qué se usa y por qué:** la decisión y sus *trade-offs*.
+4. **Arquitectura:** un diagrama.
+5. **Solución:** los ficheros y cómo desplegarlos.
+6. **Resultados o cómo comprobarlo**, **conceptos DEA-C01** y **limpieza**.
+
+## Convenciones comunes
+
+- **Región única:** `eu-north-1` (variable `region` en Terraform). Nada se crea fuera de ella.
+- **IaC con Terraform** desde el proyecto 04. Los proyectos 01-03 usan scripts boto3 y CLI para ver cada llamada a la API.
+- **Etiquetas en todo:** `Project=dea-lab` y `Proyecto=<carpeta>`, para atribuir costes y limpiar.
+- **Coste mínimo por diseño:** serverless, bajo demanda, nada programado por defecto, y límites de coste (workgroups de Athena, `Timeout`, `MaxRetries=0`).
+- **Limpieza siempre:** `terraform destroy` o el script de limpieza de cada carpeta.
+- **Sin secretos en el repo:** credenciales temporales con `aws login`; los secretos de aplicación van en Secrets Manager.
+
+```powershell
+cd proyectos/04-ingesta-eventos/terraform
+terraform init
+terraform apply      # revisa el plan antes de escribir "yes"
+terraform destroy    # al terminar
+```
 
 ## Cómo se trabaja con el AWS MCP
 
@@ -26,13 +77,13 @@ Laboratorio de preparación de la certificación **AWS Certified Data Engineer �
 
 Qué aporta frente a hacerlo a mano:
 - **Documentación al día antes de actuar:** las reglas obligan al agente a consultar la documentación y las skills oficiales de AWS antes de cada servicio, en lugar de fiarse de lo que recuerda.
-- **Código que queda escrito:** cada paso deja un script (`.py` con boto3 o `.ps1` con AWS CLI) que se puede repetir. No hay clics que se pierden en la consola.
+- **Código que queda escrito:** cada paso deja un script o un módulo de Terraform que se puede repetir. No hay clics que se pierden en la consola.
 - **Medición integrada:** el mismo agente lanza la consulta, lee `DataScannedInBytes`, los DPU-segundos del job o el plan de Spark, y documenta el resultado.
-- **Barreras explícitas:** las reglas de `CLAUDE.md` limitan la región, obligan a explicar cada paso antes de ejecutarlo y a preguntar antes de borrar.
+- **Barreras explícitas:** las reglas de [CLAUDE.md](CLAUDE.md) limitan la región, obligan a explicar cada paso antes de ejecutarlo y a preguntar antes de borrar.
 
 ### Configuración
 
-Requisitos: AWS CLI v2, [uv](https://docs.astral.sh/uv/) (para `uvx`) y Claude Code.
+Requisitos: AWS CLI v2, [uv](https://docs.astral.sh/uv/) (para `uvx`), Terraform ≥ 1.10 y Claude Code.
 
 ```jsonc
 // ~/.claude.json  →  "mcpServers"
@@ -49,28 +100,11 @@ aws login            # credenciales temporales: no hay claves en el repo ni en u
 claude               # dentro de esta carpeta, para que cargue CLAUDE.md
 ```
 
-El endpoint del MCP está en `us-east-1`, pero los recursos se crean en la región del proyecto (`eu-north-1`), como exige `CLAUDE.md`.
-
-### Barreras de seguridad y coste
-
-| Barrera | Dónde |
-|---|---|
-| Una sola región; nada se crea fuera de ella | [CLAUDE.md](CLAUDE.md) |
-| Explicar cada paso antes de ejecutarlo (nivel de ayuda HIGH) | [CLAUDE.md](CLAUDE.md) |
-| Bucket privado, SSE-S3 y etiqueta `Project=dea-lab` en todo | [01_ingesta](01_ingesta/generar_y_subir_ventas.py) |
-| Rol de Glue con mínimo privilegio y `aws:SourceAccount` | [02_catalogo](02_catalogo/crear_rol_db_crawler.py) |
-| Workgroup de Athena que cancela consultas de más de 100 MB | [03_athena](03_athena/crear_workgroup_y_consultar.py) |
-| Glue Flex, 2 workers G.1X, `MaxRetries=0`, `Timeout=10` | [04_etl](04_etl/crear_y_lanzar_job.py) |
-| Nada programado: el crawler y los jobs solo se ejecutan bajo demanda | Todos los pasos |
-| Limpieza total que exige escribir `BORRAR` | [99_limpieza](99_limpieza/limpieza.ps1) |
-
-### Prompts
-
-En [prompts/](prompts/README.md) están los prompts de cada fase, listos para copiar. Cada uno dice qué construir, cómo medirlo y el límite de coste.
+El endpoint del MCP está en `us-east-1`, pero los recursos se crean en la región del proyecto (`eu-north-1`), como exige `CLAUDE.md`. Si la sesión de AWS caduca con Claude Code abierto, haz `aws login` y reconecta el servidor con `/mcp`.
 
 ### Tiempos medidos (8 de diciembre de 2026)
 
-Reconstrucción completa de los pasos 1 a 5 **desde cero** a través del AWS MCP, borrando antes todo lo que existía. Los tiempos son de reloj, medidos dentro de cada llamada al MCP o leídos de las métricas de Glue y Athena.
+Reconstrucción completa del [proyecto 01](proyectos/01-data-lake-serverless/) (pasos 1 a 5) **desde cero** a través del AWS MCP, borrando antes todo lo que existía. Los tiempos son de reloj, medidos dentro de cada llamada al MCP o leídos de las métricas de Glue y Athena.
 
 | Fase | Qué hace el agente | Tiempo |
 |---|---|---|
@@ -91,134 +125,12 @@ Reconstrucción completa de los pasos 1 a 5 **desde cero** a través del AWS MCP
 
 ### Limitaciones del sandbox del MCP
 
-El código se ejecuta en un sandbox de Python con restricciones. Durante la medición aparecieron tres:
+El código que el agente ejecuta con `run_script` va en un sandbox de Python con restricciones:
 
 | Limitación | Cómo se resolvió |
 |---|---|
-| No se puede usar `import random` | PRNG propio con semilla fija ([01_ingesta](01_ingesta/generar_y_subir_ventas.py)), así que los datos son deterministas |
+| No se puede usar `import random` | PRNG propio con semilla fija ([01_ingesta](proyectos/01-data-lake-serverless/01_ingesta/generar_y_subir_ventas.py)), así que los datos son deterministas |
 | No se pueden definir clases (`NameError: __build_class__ not found`) | El PRNG se reescribe con funciones y una lista como estado |
-| No hay `StringIO`, `globals()` está bloqueado y no hay acceso a ficheros locales | El CSV se construye con `join`, y los scripts de Glue se suben con una URL prefirmada (`get_presigned_url`) |
+| No hay `StringIO`, `globals()` está bloqueado y no hay acceso a ficheros locales | El CSV se construye con `join`, y los ficheros locales se suben con una URL prefirmada (`get_presigned_url`) |
 
-Los errores aparecen al instante y el agente los corrige en la siguiente llamada. Aun así, conviene saber que existen antes de escribir código pensado para el sandbox.
-
-## Arquitectura del laboratorio
-
-```
- ventas.csv ──► s3://dea-lab-<cuenta>-eun1/raw/ventas/         (CSV, 43 KB, 980 filas con suciedad)
-                     │  Glue Crawler ──► dea_lab.raw_ventas
-                     │
-                     ▼  Glue Job PySpark (Glue 5.0, 2x G.1X, FLEX)
-               s3://…/processed/ventas/anio=YYYY/mes=M/*.parquet   (Snappy, 941 filas limpias)
-                     │  enableUpdateCatalog ──► dea_lab.processed_ventas (18 particiones)
-                     ▼
-                 Athena (workgroup dea-lab, salida s3://…/athena-results/, límite 100 MB/consulta)
-```
-
-## Estructura de la carpeta
-
-| Ruta | Qué contiene |
-|---|---|
-| [01_ingesta/generar_y_subir_ventas.py](01_ingesta/generar_y_subir_ventas.py) | Genera el CSV (determinista, semilla 42), crea un bucket seguro y lo sube |
-| [02_catalogo/crear_rol_db_crawler.py](02_catalogo/crear_rol_db_crawler.py) | Rol IAM de Glue, base de datos `dea_lab` y crawler de `raw/ventas/` |
-| [03_athena/crear_workgroup_y_consultar.py](03_athena/crear_workgroup_y_consultar.py) | Workgroup `dea-lab` con control de coste; ejecuta un `.sql` |
-| [03_athena/consultas_raw.sql](03_athena/consultas_raw.sql) | Las 3 consultas sobre raw |
-| [03_athena/consultas_processed.sql](03_athena/consultas_processed.sql) | Las mismas consultas sobre processed, más la prueba de poda de particiones |
-| [04_etl/glue_job_ventas.py](04_etl/glue_job_ventas.py) | Script PySpark del Glue Job |
-| [04_etl/crear_y_lanzar_job.py](04_etl/crear_y_lanzar_job.py) | Crea el job con coste mínimo y lo ejecuta |
-| [05_calidad/](05_calidad/) | Ruleset DQDL, job con Data Quality (estandarizar → validar → enrutar a cuarentena), consultas y despliegue |
-| [06_iceberg/iceberg_lab.sql](06_iceberg/iceberg_lab.sql) | Apache Iceberg frente a Parquet sin formato de tabla, en Athena |
-| [07_spark/](07_spark/) | Optimización de Spark (poda, broadcast, skew, repartition) y demo de Structured Streaming con checkpoint |
-| [99_limpieza/limpieza.ps1](99_limpieza/limpieza.ps1) | Borra **todos** los recursos (pide confirmación) |
-| [prompts/](prompts/README.md) | Prompts para el agente, uno por fase |
-
-> Los `.py` usan boto3 y también se pueden ejecutar en local con `python`. En el laboratorio se ejecutaron con el mismo código dentro del AWS MCP Server, porque no hay Python local.
-
-## Recursos creados
-
-| Servicio | Nombre |
-|---|---|
-| S3 | `dea-lab-<ACCOUNT_ID>-eun1` (privado, SSE-S3, etiqueta `Project=dea-lab`) |
-| IAM | Rol `dea-lab-glue-role` (`AWSGlueServiceRole` + política inline solo para el bucket; confianza con `aws:SourceAccount`) |
-| Glue | Base de datos `dea_lab`, tablas `raw_ventas` y `processed_ventas`, crawler `dea-lab-raw-ventas-crawler`, job `dea-lab-ventas-raw-to-parquet` |
-| Athena | Workgroup `dea-lab` |
-| CloudWatch Logs | `/aws-glue/crawlers`, `/aws-glue/jobs/{output,error,logs-v2}` |
-
-Ningún recurso se queda corriendo: el crawler y el job son bajo demanda, sin programación.
-
-## Resultados
-
-### Paso 2: tabla creada por el crawler
-`fecha` se infirió como **string** (los crawlers no infieren `date` en CSV), `cantidad` como bigint y `precio` como double. Detectó la cabecera (`skip.header.line.count=1`) y usa SerDe `LazySimpleSerDe`.
-
-### Paso 4: limpieza en el job
-980 filas leídas, 941 escritas y **39 descartadas**: duplicados exactos, cantidades nulas o negativas y precios nulos. Además se normalizan `categoria` y `ciudad` (trim e initcap), se tipa `fecha` como date y se añade `importe`.
-Duración: 101 s, 202 DPU-segundos, unos 0,016 USD en Flex.
-
-### Comparación de datos escaneados en Athena
-
-| Consulta | raw (CSV) | processed (Parquet) | Ahorro |
-|---|---|---|---|
-| Ventas por categoría | 42.918 B | 11.626 B | −73 % |
-| Top 5 productos | 42.918 B | 14.520 B | −66 % |
-| Evolución mensual | 42.918 B | 7.160 B | −83 % |
-| Solo marzo 2026 (`WHERE anio=2026 AND mes=3`) | 42.918 B | **556 B** | **−98,7 %** |
-
-Conclusiones:
-- **Formato columnar:** Parquet solo lee las columnas que usa la consulta. El CSV se lee siempre entero.
-- **Particionado:** con filtro por `anio`/`mes`, Athena lee 1 partición de 18 (*partition pruning*).
-- **Ficheros pequeños:** los 18 Parquet ocupan 44,5 KB en total, **más que el CSV**, porque con ficheros diminutos pesa más el metadato de cada fichero que lo que ahorra la compresión. En producción conviene apuntar a ficheros de 128 MB a 1 GB (compactar, menos particiones o `coalesce`).
-- **Facturación:** Athena cobra un **mínimo de 10 MB por consulta**, así que aquí todas cuestan lo mismo. El ahorro se nota de verdad con volúmenes de GB o TB.
-- Los totales de raw están un poco inflados por los duplicados; los de processed son los correctos.
-
-### Paso 5: AWS Glue Data Quality ([05_calidad/](05_calidad/))
-
-**A) Sobre el Data Catalog:** el ruleset [ruleset_raw_ventas.dqdl](05_calidad/ruleset_raw_ventas.dqdl) evaluado sobre `raw_ventas` obtiene una **puntuación del 45 %** (5 de 11 reglas). Fallan:
-- `IsComplete "cantidad"` (98,98 %) e `IsComplete "precio"` (99,49 %)
-- `ColumnValues "cantidad" > 0` (hay valores -5 y NULL) y `ColumnValues "precio" > 0` (hay NULL)
-- `ColumnValues "categoria" in [...]` (98,47 %, por los valores con espacios y minúsculas)
-- `CustomSql` de duplicados
-
-**B) Dentro del ETL** (job `dea-lab-ventas-dq`, patrón *estandarizar → validar → enrutar*):
-- Tras estandarizar, la regla de `categoria` **pasa**: esas filas se arreglan, no se rechazan.
-- 980 filas: **20 a cuarentena** (2,0 %, por debajo del umbral del 10 %, así que el job continúa) y 941 buenas tras eliminar duplicados, el mismo resultado que el job del paso 4 pero ahora con trazabilidad.
-- Las filas en cuarentena quedan en `s3://…/quarantine/ventas/` con la columna `reglas_falladas`. Puedes explorarlas con [consultas_dq.sql](05_calidad/consultas_dq.sql).
-- Duración: 129 s, 259 DPU-segundos (Flex).
-
-### Paso 7: optimización de Spark y streaming ([07_spark/](07_spark/))
-Kinesis y Firehose están bloqueados por la SCP del plan gratuito, así que el streaming se simula con **Spark Structured Streaming** leyendo JSON de S3.
-- **Streaming:** en la ejecución 1, `naive` escribe 200 filas (20 duplicadas) y `dedup` 180. En la ejecución 2, gracias al **checkpoint**, solo se procesa `lote3`: `naive` 60 filas y `dedup` 50, porque los 10 reintentos se descartan con el estado guardado en el checkpoint.
-- **Poda:** filtrar por `anio/mes` lee 1 carpeta (`PartitionFilters`); filtrar por `fecha` lee la tabla entera con `PushedFilters`.
-- **Joins:** una dimensión creada desde una lista local **no tiene estadísticas**, así que el plan inicial es SortMergeJoin. Con el hint `F.broadcast()` pasa a BroadcastHashJoin (1,7 s frente a 3,3 s).
-- **Skew:** `repartition(8, ciudad)` deja una partición con el 80 % de las filas. Con *salting*, la mayor baja al 23 %.
-- **repartition frente a coalesce:** `Exchange RoundRobinPartitioning` (hay shuffle) frente a `Coalesce` (no lo hay).
-
-## Coste de los pasos 1 a 4 (aproximado)
-
-| Concepto | Coste |
-|---|---|
-| 1 ejecución del crawler (mínimo de 10 min facturado) | ~0,07–0,15 USD |
-| 1 ejecución del Glue Job en Flex (202 DPU-s) | ~0,016 USD |
-| 8 consultas de Athena (mínimo de 10 MB cada una) | < 0,001 USD |
-| S3 (≈100 KB) y CloudWatch Logs | ≈ 0 |
-| **Total** | **< 0,20 USD** (cubierto por los créditos del plan gratuito) |
-
-Decisiones de ahorro: 2 workers G.1X (el mínimo para Spark), clase **FLEX**, `MaxRetries=0`, `Timeout=10`, sin job bookmarks, **sin segundo crawler** (el job registra `processed_ventas` con `enableUpdateCatalog`) y un límite de 100 MB por consulta en el workgroup.
-
-## Conceptos del examen que salen en este laboratorio
-
-- **Zonas del data lake** (raw, processed, curated) y diseño de prefijos en S3.
-- **Glue Data Catalog** como metastore común (Athena, EMR, Redshift Spectrum).
-- **Crawler frente a DDL manual frente a `enableUpdateCatalog`:** cuándo conviene cada uno. Los crawlers tienen un mínimo de 10 min facturado.
-- **Classifiers y SerDes:** LazySimpleSerDe para CSV simple, OpenCSVSerDe para CSV con comillas.
-- **DynamicFrame frente a DataFrame**, `from_catalog`, `purge_s3_path` para que el job sea idempotente.
-- **Worker types** (G.1X = 1 DPU), **Flex frente a Standard**, **job bookmarks** para cargas incrementales.
-- **Parquet/ORC + Snappy + particionado** para reducir datos escaneados. Alternativa a estudiar: **partition projection** en Athena, que evita registrar particiones.
-- **Workgroups de Athena:** ubicación de resultados forzada, cifrado y *data usage controls*.
-- **IAM para servicios:** rol de servicio con mínimo privilegio y protección *confused deputy*.
-
-## Limpieza
-
-```powershell
-cd 99_limpieza
-powershell -ExecutionPolicy Bypass -File .\limpieza.ps1   # pide escribir BORRAR
-```
+Los errores aparecen al instante y el agente los corrige en la siguiente llamada. Aun así, conviene saber que existen antes de escribir código pensado para el sandbox. Terraform, en cambio, se ejecuta en local con tus credenciales, y el MCP se usa para consultar la documentación, verificar y medir.
