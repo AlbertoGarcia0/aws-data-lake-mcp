@@ -1,0 +1,4 @@
+# Copia a terraform.tfvars (ignorado por git) y ajusta
+email_alertas   = "tu-email@ejemplo.com"
+umbral_importe  = 500
+buffer_segundos = 60
