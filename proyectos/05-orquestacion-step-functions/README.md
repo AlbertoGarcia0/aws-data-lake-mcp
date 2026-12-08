@@ -12,7 +12,7 @@ En el [proyecto 01](../01-data-lake-serverless/) cada paso se lanzaba a mano: el
 |---|---|---|
 | **AWS Step Functions** | Máquina de estados gestionada (ASL), más de 200 integraciones nativas, `.sync` para esperar a Glue, EMR, ECS o Batch | Orquestar servicios de AWS con reintentos, ramas y auditoría visual. **Opción por defecto en serverless** |
 | Glue Workflows | Disparadores y dependencias entre crawlers y jobs de Glue | Solo si **todo** es Glue y el flujo es lineal |
-| Amazon MWAA (Airflow) | Airflow gestionado | Muchos DAGs, dependencias entre sistemas, equipo que ya usa Airflow (ver el [proyecto 13](../13-orquestacion-airflow/)). Tiene coste por hora fijo |
+| Amazon MWAA (Airflow) | Airflow gestionado | Muchos DAGs, dependencias entre sistemas, equipo que ya usa Airflow (ver el [proyecto 13](../13-orquestacion-airflow/)). Aprovisionado: coste por hora fijo; Serverless: por minuto de tarea |
 | Lambda Durable Functions | Orquestación en código Python o Node con *checkpoints* | Cuando los pasos son tu propio código en Lambda. No tiene `.sync` para esperar a Glue |
 | EventBridge Scheduler | Programación con cron o rate, zona horaria, reintentos y DLQ | El **disparador** temporal, no la orquestación |
 

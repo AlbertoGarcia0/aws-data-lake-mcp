@@ -17,14 +17,14 @@ Todo se construye desde Claude Code con el **AWS MCP Server**: tú describes qu�
 | 06 | [Streaming en tiempo real](proyectos/06-streaming-kinesis/) | Kinesis Data Streams, Firehose, Lambda, Iceberg | 📝 Solo código |
 | 07 | [CDC desde una base de datos](proyectos/07-cdc-dms-iceberg/) | RDS PostgreSQL, DMS, S3, Glue, Iceberg | 📝 Solo código |
 | 08 | [Data warehouse con Redshift Serverless](proyectos/08-data-warehouse-redshift/) | Redshift Serverless, COPY, MERGE, Spectrum, UNLOAD | 📝 Solo código |
-| 09 | [Gobierno con Lake Formation](proyectos/09-gobierno-lake-formation/) | Lake Formation, LF-Tags, filtros de datos, KMS, Macie | ✅ Validado |
+| 09 | [Gobierno con Lake Formation](proyectos/09-gobierno-lake-formation/) | Lake Formation, LF-Tags, filtros de fila y columna, Athena | 📝 Solo código |
 | 10 | [NoSQL con DynamoDB](proyectos/10-nosql-dynamodb/) | DynamoDB, Streams, Lambda, S3 | ✅ Validado |
-| 11 | [Observabilidad y costes](proyectos/11-observabilidad-costes/) | CloudWatch, EventBridge, SNS, Budgets, Data Exports | ✅ Validado |
+| 11 | [Observabilidad y costes](proyectos/11-observabilidad-costes/) | CloudWatch, EventBridge, SNS, Budgets, Cost Anomaly Detection | ✅ Validado |
 | 12 | [IaC y CI/CD para datos](proyectos/12-iac-cicd/) | Terraform, estado en S3, GitHub Actions con OIDC, Checkov | 📝 Solo código |
-| 13 | [Orquestación con Airflow (MWAA)](proyectos/13-orquestacion-airflow/) | MWAA, Airflow | 📝 Solo código |
-| 14 | [Datos para IA: RAG](proyectos/14-datos-para-ia-rag/) | Bedrock Knowledge Bases, S3 Vectors, Lambda | 📝 Solo código |
+| 13 | [Orquestación con Airflow (MWAA)](proyectos/13-orquestacion-airflow/) | MWAA Serverless, Airflow, Athena, Iceberg, SNS | ✅ Validado |
+| 14 | [Datos para IA: RAG](proyectos/14-datos-para-ia-rag/) | Bedrock Knowledge Bases, S3 Vectors, Titan Embeddings, Nova | 📝 Código + infraestructura validada |
 
-**✅ Validado:** desplegado y probado en una cuenta real con el AWS MCP, con los resultados en su README. **📝 Solo código:** código completo y explicado, pero no desplegado, porque el servicio está bloqueado en el plan gratuito (Kinesis, Firehose, DMS) o tiene un coste por hora que no compensa para practicar (Redshift, MWAA, OpenSearch).
+**✅ Validado:** desplegado y probado en una cuenta real con el AWS MCP, con los resultados en su README. **📝 Solo código:** código completo y explicado, pero no desplegado, porque el servicio está bloqueado en el plan gratuito (Kinesis, Firehose, DMS), tiene un coste por hora que no compensa para practicar (Redshift, MWAA aprovisionado) o exige un cambio a nivel de cuenta (administrador de Lake Formation, cuotas de Bedrock). Cada README explica el motivo concreto.
 
 ### Orden recomendado
 

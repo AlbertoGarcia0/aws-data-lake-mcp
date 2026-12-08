@@ -1,0 +1,10 @@
+[
+  {"pregunta": "¿Cómo se evita que Firehose duplique filas al escribir en una tabla Iceberg?", "proyecto": "06"},
+  {"pregunta": "¿Por qué la consulta Scan cuesta más que la Query sobre el índice secundario?", "proyecto": "10"},
+  {"pregunta": "¿Qué parámetro de RDS hace falta para que DMS lea los cambios de PostgreSQL?", "proyecto": "07"},
+  {"pregunta": "¿Cómo se limita el gasto diario de Redshift Serverless?", "proyecto": "08"},
+  {"pregunta": "¿Qué pasa si la puntuación de Glue Data Quality queda por debajo del umbral?", "proyecto": "05"},
+  {"pregunta": "¿Por qué ya no hace falta una tabla de DynamoDB para bloquear el estado de Terraform?", "proyecto": "12"},
+  {"pregunta": "¿Cómo se avisa cuando un job de Glue falla un domingo?", "proyecto": "11"},
+  {"pregunta": "¿Qué ventaja tiene MWAA Serverless frente a un entorno de MWAA aprovisionado?", "proyecto": "13"}
+]
