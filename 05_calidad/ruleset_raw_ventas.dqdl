@@ -1,0 +1,13 @@
+Rules = [
+    RowCount > 0,
+    ColumnCount = 6,
+    IsComplete "fecha",
+    IsComplete "cantidad",
+    IsComplete "precio",
+    ColumnValues "cantidad" > 0,
+    ColumnValues "precio" > 0,
+    ColumnValues "fecha" matches "[0-9]{4}-[0-9]{2}-[0-9]{2}",
+    ColumnValues "categoria" in ["Electronica", "Hogar", "Deportes", "Libros", "Moda"],
+    ColumnValues "ciudad" in ["Madrid", "Barcelona", "Valencia", "Sevilla", "Bilbao", "Malaga", "Zaragoza"],
+    CustomSql "select count(*) from (select fecha, producto, categoria, cantidad, precio, ciudad from primary group by fecha, producto, categoria, cantidad, precio, ciudad having count(*) > 1)" = 0
+]

@@ -1,0 +1,17 @@
+# Preparación personal de entrevistas: no se publica
+CONTEXTO_CLAUDE_DESKTOP.md
+CHULETA_ENTREVISTA.md
+PLAN_ESTUDIO.md
+
+# Configuración local de Claude Code y credenciales
+.claude/settings.local.json
+.env
+.aws/
+
+# Python y Spark locales
+__pycache__/
+*.pyc
+.venv/
+spark-warehouse/
+metastore_db/
+derby.log
