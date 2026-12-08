@@ -1,6 +1,6 @@
 # Data lake en AWS operado por un agente de IA con el AWS MCP Server
 
-Data lake de ventas completo en **eu-north-1**: S3, Glue Crawler y Data Catalog, Athena, Glue PySpark, Glue Data Quality con cuarentena, Apache Iceberg, optimización de Spark y una demo de streaming. **Todo se ha construido, ejecutado y medido desde Claude Code**: los `.py` (boto3) se ejecutaron dentro del **AWS MCP Server**, sin Python instalado en local, y los `.ps1` los lanzó el agente con AWS CLI.
+Data lake de ventas completo en **eu-north-1**: S3, Glue Crawler y Data Catalog, Athena, Glue PySpark, Glue Data Quality con cuarentena, Apache Iceberg, optimización de Spark y una demo de streaming. **Todo se ha construido, ejecutado y medido desde Claude Code**: la lógica de los `.py` se ejecuta dentro del sandbox del **AWS MCP Server** (adaptada a su función `call_boto3`), sin Python instalado en local, y los `.ps1` los lanzó el agente con AWS CLI.
 
 El objetivo es enseñar un flujo de trabajo para que el día a día con AWS sea más rápido: tú describes qué quieres, el agente lo construye con unas barreras de seguridad y coste, y tú revisas y validas.
 
@@ -68,7 +68,38 @@ El endpoint del MCP está en `us-east-1`, pero los recursos se crean en la regi�
 
 En [prompts/](prompts/README.md) están los prompts de cada fase, listos para copiar. Cada uno dice qué construir, cómo medirlo y el límite de coste.
 
-> Detalle práctico: el sandbox del MCP no permite `import random`, así que el generador de datos usa un PRNG propio con semilla fija ([01_ingesta](01_ingesta/generar_y_subir_ventas.py)). Los datos son deterministas y los resultados se pueden reproducir.
+### Tiempos medidos (8 de diciembre de 2026)
+
+Reconstrucción completa de los pasos 1 a 5 **desde cero** a través del AWS MCP, borrando antes todo lo que existía. Los tiempos son de reloj, medidos dentro de cada llamada al MCP o leídos de las métricas de Glue y Athena.
+
+| Fase | Qué hace el agente | Tiempo |
+|---|---|---|
+| Inventario | Revisa 7 servicios (S3, Glue, Athena, IAM, plan de la cuenta) en una sola llamada | 4,3 s |
+| Limpieza inicial | Borra 17 recursos y 252 objetos de S3 | 16,9 s |
+| 1. Ingesta | Genera 980 filas, crea un bucket seguro (privado, cifrado, etiquetado) y sube el CSV | 6,2 s |
+| 2. Catálogo | Rol IAM con mínimo privilegio, base de datos y crawler, más la ejecución del crawler | 15 s + 35 s |
+| 3. Athena | Workgroup con límite de coste y 3 consultas sobre raw | 1,4 s + 4,8 s |
+| 4. ETL | Crea el Glue Job (Flex) y lo ejecuta | 2,6 s + 103 s (206 DPU-s) |
+| 5. Data Quality | Ruleset y evaluación sobre raw, y job con cuarentena, **en paralelo con el paso 4** | 107 s y 89 s (178 DPU-s) |
+| Verificación | 7 consultas de Athena, particiones y filas en cuarentena | 18 s |
+| Limpieza final | Borra todo y comprueba que no queda nada | 15,6 s |
+
+- **De la creación del bucket a la verificación final pasaron unos 5,5 minutos.** Casi todo ese tiempo es cómputo de Glue (crawler y jobs). Las llamadas a las APIs tardan segundos.
+- **Reproducibilidad exacta:** con la semilla fija, todas las cifras coinciden con la primera ejecución del laboratorio. Son 42.918 B en raw, 941 filas limpias, 18 particiones, 556 B al filtrar un mes, una puntuación de DQ del 45 % y 20 filas en cuarentena.
+- **Paralelismo:** el agente lanzó a la vez la evaluación de DQ, el ETL y el job de cuarentena, porque son independientes. A mano se suelen hacer uno detrás de otro.
+- **Coste estimado de la ejecución:** de 0,15 a 0,20 USD, casi todo del crawler (con un mínimo facturado de 10 min) y de los dos jobs Flex. Es una estimación a partir de los DPU-segundos; la factura real tarda horas en aparecer.
+
+### Limitaciones del sandbox del MCP
+
+El código se ejecuta en un sandbox de Python con restricciones. Durante la medición aparecieron tres:
+
+| Limitación | Cómo se resolvió |
+|---|---|
+| No se puede usar `import random` | PRNG propio con semilla fija ([01_ingesta](01_ingesta/generar_y_subir_ventas.py)), así que los datos son deterministas |
+| No se pueden definir clases (`NameError: __build_class__ not found`) | El PRNG se reescribe con funciones y una lista como estado |
+| No hay `StringIO`, `globals()` está bloqueado y no hay acceso a ficheros locales | El CSV se construye con `join`, y los scripts de Glue se suben con una URL prefirmada (`get_presigned_url`) |
+
+Los errores aparecen al instante y el agente los corrige en la siguiente llamada. Aun así, conviene saber que existen antes de escribir código pensado para el sandbox.
 
 ## Arquitectura del laboratorio
 
