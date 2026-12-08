@@ -1,0 +1,87 @@
+# Copia este fichero a .github/workflows/terraform.yml en la raíz del repositorio para activarlo.
+# Variables del repositorio (Settings > Secrets and variables > Actions > Variables):
+#   AWS_ROL_PLAN, AWS_ROL_APPLY, TF_BUCKET_ESTADO   (salidas del bootstrap; no son secretos)
+name: terraform
+
+on:
+  pull_request:
+    paths: ["proyectos/12-iac-cicd/**"]
+  push:
+    branches: [main]
+    paths: ["proyectos/12-iac-cicd/**"]
+
+permissions:
+  contents: read
+  id-token: write        # necesario para pedir el token OIDC a GitHub
+  pull-requests: write   # para comentar el plan en el PR
+
+concurrency:
+  group: terraform-entorno-dev
+  cancel-in-progress: false  # nunca cortar un apply a medias
+
+defaults:
+  run:
+    working-directory: proyectos/12-iac-cicd/entorno-dev
+
+jobs:
+  calidad:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+      - run: terraform fmt -check -recursive ..
+      - run: terraform init -backend=false
+      - run: terraform validate
+      - name: Checkov (análisis estático de seguridad)
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: proyectos/12-iac-cicd
+          framework: terraform
+          soft_fail: false
+
+  plan:
+    needs: calidad
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROL_PLAN }}
+          aws-region: eu-north-1
+      - run: terraform init -backend-config="bucket=${{ vars.TF_BUCKET_ESTADO }}"
+      - id: plan
+        run: terraform plan -no-color -input=false -lock-timeout=5m -out=tfplan
+      - name: Comentar el plan en el PR
+        uses: actions/github-script@v7
+        env:
+          PLAN: ${{ steps.plan.outputs.stdout }}  # por entorno, no interpolado en el script: evita inyección
+        with:
+          script: |
+            const salida = process.env.PLAN.slice(-60000);
+            await github.rest.issues.createComment({
+              ...context.repo, issue_number: context.issue.number,
+              body: "### terraform plan (entorno-dev)\n```\n" + salida + "\n```"
+            });
+
+  apply:
+    needs: calidad
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: produccion   # regla de protección en GitHub: aprobación manual antes de aplicar
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROL_APPLY }}
+          aws-region: eu-north-1
+      - run: terraform init -backend-config="bucket=${{ vars.TF_BUCKET_ESTADO }}"
+      - run: terraform apply -auto-approve -input=false -lock-timeout=5m
